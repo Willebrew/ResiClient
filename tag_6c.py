@@ -163,9 +163,28 @@ class ClassifiedTag:
 
 
 LEGACY_RAW_MAX_LENGTH = 15
+# Shortest identifier a legacy read can normalize to (e.g. "DFW.06838558" is
+# 12). The reader emits "#0058" alongside real reads when a vehicle triggers
+# it; without this floor it normalizes to "00" and is logged as a denial.
+LEGACY_MIN_LENGTH = 8
 LEGACY_6C_PREFIXES = {
     "CFX": "OOCEA",
     "FTE": "FDTA",
+}
+
+# HCTRA EZ TAG 6C stickers that do not use the 6C TOC layout. They report a
+# plain EPCglobal PC word (3000) and a UII beginning DEE0000C; the remaining
+# bits are opaque (no TOC agency/serial), so the printed "HC6C" number cannot
+# be derived from the EPC. Observed in production since 2026-08-17.
+HCTRA_EPC_PATTERN = re.compile(r"3000(DEE0000C[0-9A-F]{16})")
+
+# Printed HC6C number for each opaque HCTRA UII, bound from production reads.
+# Add a line here to register another opaque HCTRA sticker under its printed
+# number; unregistered ones are reported as "HCTRA <UII>".
+HCTRA_UII_ALIASES = {
+    # Sharon Toler Lexus: the only tag present in every denied visit after
+    # the entry was added (2026-11-26 13:24 through 2026-11-27 11:34).
+    "DEE0000CF2D9DF413000407F": "HC6C 0000770233",
 }
 
 
@@ -451,9 +470,15 @@ def classify_tag_output(body: str) -> Optional[ClassifiedTag]:
 
     if len(value) <= LEGACY_RAW_MAX_LENGTH:
         normalized = value[:-2]
-        if not normalized:
+        if normalized != "JACK" and len(normalized) < LEGACY_MIN_LENGTH:
             return None
         return ClassifiedTag(normalized, normalized, "legacy")
+
+    hctra = HCTRA_EPC_PATTERN.fullmatch(value)
+    if hctra:
+        uii = hctra.group(1)
+        label = HCTRA_UII_ALIASES.get(uii, f"HCTRA {uii}")
+        return ClassifiedTag(label, label, "hctra", 42)
 
     try:
         decoded = decode_6ctoc(value)

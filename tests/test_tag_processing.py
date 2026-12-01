@@ -52,7 +52,6 @@ class TagProcessingTests(unittest.TestCase):
             "DFW.0683855844": "DFW.06838558",
             "DNT.1268287922": "DNT.12682879",
             "123456789012345": "1234567890123",
-            "0058": "00",
             "JACKZZ": "JACK",
         }
         for raw_value, expected in observed.items():
@@ -108,6 +107,28 @@ class TagProcessingTests(unittest.TestCase):
         self.assertEqual(classified.lookup_value, "HC6C 0000107371")
         self.assertEqual(classified.agency_code, 42)
 
+    def test_reader_0058_status_line_is_not_a_tag(self):
+        # Reader emits "#0058" when a vehicle triggers it; it used to be
+        # logged as "Access denied, invalid tag: 00".
+        self.assertEqual(extract_reader_tag("#0058\r\n"), "0058")
+        self.assertIsNone(classify_tag_output("0058"))
+        self.assertIsNone(classify_tag_output("DNT.1"))
+        self.assertEqual(classify_tag_output("JACKZZ").lookup_value, "JACK")
+
+    def test_hctra_opaque_6c_sticker_maps_to_printed_hc6c_number(self):
+        classified = classify_tag_output("3000DEE0000CF2D9DF413000407F")
+        self.assertIsNotNone(classified)
+        self.assertEqual(classified.lookup_value, "HC6C 0000770233")
+        self.assertEqual(classified.display_value, "HC6C 0000770233")
+        self.assertEqual(classified.protocol, "hctra")
+
+    def test_unregistered_hctra_opaque_sticker_reports_its_uii(self):
+        classified = classify_tag_output("3000DEE0000CF212A4423000709F")
+        self.assertIsNotNone(classified)
+        self.assertEqual(
+            classified.lookup_value, "HCTRA DEE0000CF212A4423000709F"
+        )
+
     def test_live_legacy_reader_suffixes_are_removed(self):
         observed = {
             "DFW.0683855844": "DFW.06838558",
@@ -128,7 +149,7 @@ class TagProcessingTests(unittest.TestCase):
         for value in (
             "1234567890123456",
             "280083348888191120441742",
-            "3000DEE0000CF212A4423000709F",
+            "3000DEF0000CF212A4423000709F",
         ):
             with self.subTest(value=value):
                 self.assertIsNone(classify_tag_output(value))
