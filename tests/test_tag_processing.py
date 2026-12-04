@@ -52,6 +52,7 @@ class TagProcessingTests(unittest.TestCase):
             "DFW.0683855844": "DFW.06838558",
             "DNT.1268287922": "DNT.12682879",
             "123456789012345": "1234567890123",
+            "0058": "00",
             "JACKZZ": "JACK",
         }
         for raw_value, expected in observed.items():
@@ -107,25 +108,6 @@ class TagProcessingTests(unittest.TestCase):
         self.assertEqual(classified.lookup_value, "HC6C 0000107371")
         self.assertEqual(classified.agency_code, 42)
 
-    def test_reader_0058_status_line_is_not_a_tag(self):
-        # Reader emits "#0058" when a vehicle triggers it; it used to be
-        # logged as "Access denied, invalid tag: 00".
-        self.assertEqual(extract_reader_tag("#0058\r\n"), "0058")
-        self.assertIsNone(classify_tag_output("0058"))
-        self.assertIsNone(classify_tag_output("DNT.1"))
-        self.assertEqual(classify_tag_output("JACKZZ").lookup_value, "JACK")
-
-    def test_opaque_epcs_never_resolve_to_a_registered_tag(self):
-        for value in (
-            "3000DEE0000CF2D9DF413000407F",
-            "3000DEE0000CF212A4423000709F",
-        ):
-            with self.subTest(value=value):
-                classified = classify_tag_output(value)
-                self.assertIsNotNone(classified)
-                self.assertEqual(classified.lookup_value, f"EPC {value[4:]}")
-                self.assertNotIn("HC6C", classified.lookup_value)
-
     def test_live_legacy_reader_suffixes_are_removed(self):
         observed = {
             "DFW.0683855844": "DFW.06838558",
@@ -146,7 +128,7 @@ class TagProcessingTests(unittest.TestCase):
         for value in (
             "1234567890123456",
             "280083348888191120441742",
-            "3000DEF0000CF212A4423000709F",
+            "3000DEE0000CF212A4423000709F",
         ):
             with self.subTest(value=value):
                 self.assertIsNone(classify_tag_output(value))

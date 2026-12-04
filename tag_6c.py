@@ -163,20 +163,10 @@ class ClassifiedTag:
 
 
 LEGACY_RAW_MAX_LENGTH = 15
-# Shortest identifier a legacy read can normalize to (e.g. "DFW.06838558" is
-# 12). The reader emits "#0058" alongside real reads when a vehicle triggers
-# it; without this floor it normalizes to "00" and is logged as a denial.
-LEGACY_MIN_LENGTH = 8
 LEGACY_6C_PREFIXES = {
     "CFX": "OOCEA",
     "FTE": "FDTA",
 }
-
-# Opaque EPCs (PC 3000, UII DEE0000C...) seen at the gate. Their owner is
-# unknown: on 2026-12-04 one was bound to "HC6C 0000770233" and opened the
-# gate for a vehicle with no HCTRA tag. They grant nothing; they are reported
-# as "EPC <UII>" so the denial is visible in ResiLIVE.
-OPAQUE_EPC_PATTERN = re.compile(r"3000(DEE0000C[0-9A-F]{16})")
 
 
 def extract_reader_tag(raw: str) -> Optional[str]:
@@ -461,14 +451,9 @@ def classify_tag_output(body: str) -> Optional[ClassifiedTag]:
 
     if len(value) <= LEGACY_RAW_MAX_LENGTH:
         normalized = value[:-2]
-        if normalized != "JACK" and len(normalized) < LEGACY_MIN_LENGTH:
+        if not normalized:
             return None
         return ClassifiedTag(normalized, normalized, "legacy")
-
-    opaque = OPAQUE_EPC_PATTERN.fullmatch(value)
-    if opaque:
-        label = f"EPC {opaque.group(1)}"
-        return ClassifiedTag(label, label, "opaque-epc")
 
     try:
         decoded = decode_6ctoc(value)
