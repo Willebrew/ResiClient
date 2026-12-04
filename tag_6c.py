@@ -172,20 +172,11 @@ LEGACY_6C_PREFIXES = {
     "FTE": "FDTA",
 }
 
-# HCTRA EZ TAG 6C stickers that do not use the 6C TOC layout. They report a
-# plain EPCglobal PC word (3000) and a UII beginning DEE0000C; the remaining
-# bits are opaque (no TOC agency/serial), so the printed "HC6C" number cannot
-# be derived from the EPC. Observed in production since 2026-08-17.
-HCTRA_EPC_PATTERN = re.compile(r"3000(DEE0000C[0-9A-F]{16})")
-
-# Printed HC6C number for each opaque HCTRA UII, bound from production reads.
-# Add a line here to register another opaque HCTRA sticker under its printed
-# number; unregistered ones are reported as "HCTRA <UII>".
-HCTRA_UII_ALIASES = {
-    # Sharon Toler Lexus: the only tag present in every denied visit after
-    # the entry was added (2026-11-26 13:24 through 2026-11-27 11:34).
-    "DEE0000CF2D9DF413000407F": "HC6C 0000770233",
-}
+# Opaque EPCs (PC 3000, UII DEE0000C...) seen at the gate. Their owner is
+# unknown: on 2026-12-04 one was bound to "HC6C 0000770233" and opened the
+# gate for a vehicle with no HCTRA tag. They grant nothing; they are reported
+# as "EPC <UII>" so the denial is visible in ResiLIVE.
+OPAQUE_EPC_PATTERN = re.compile(r"3000(DEE0000C[0-9A-F]{16})")
 
 
 def extract_reader_tag(raw: str) -> Optional[str]:
@@ -474,11 +465,10 @@ def classify_tag_output(body: str) -> Optional[ClassifiedTag]:
             return None
         return ClassifiedTag(normalized, normalized, "legacy")
 
-    hctra = HCTRA_EPC_PATTERN.fullmatch(value)
-    if hctra:
-        uii = hctra.group(1)
-        label = HCTRA_UII_ALIASES.get(uii, f"HCTRA {uii}")
-        return ClassifiedTag(label, label, "hctra", 42)
+    opaque = OPAQUE_EPC_PATTERN.fullmatch(value)
+    if opaque:
+        label = f"EPC {opaque.group(1)}"
+        return ClassifiedTag(label, label, "opaque-epc")
 
     try:
         decoded = decode_6ctoc(value)

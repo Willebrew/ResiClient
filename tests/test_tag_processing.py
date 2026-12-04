@@ -115,19 +115,16 @@ class TagProcessingTests(unittest.TestCase):
         self.assertIsNone(classify_tag_output("DNT.1"))
         self.assertEqual(classify_tag_output("JACKZZ").lookup_value, "JACK")
 
-    def test_hctra_opaque_6c_sticker_maps_to_printed_hc6c_number(self):
-        classified = classify_tag_output("3000DEE0000CF2D9DF413000407F")
-        self.assertIsNotNone(classified)
-        self.assertEqual(classified.lookup_value, "HC6C 0000770233")
-        self.assertEqual(classified.display_value, "HC6C 0000770233")
-        self.assertEqual(classified.protocol, "hctra")
-
-    def test_unregistered_hctra_opaque_sticker_reports_its_uii(self):
-        classified = classify_tag_output("3000DEE0000CF212A4423000709F")
-        self.assertIsNotNone(classified)
-        self.assertEqual(
-            classified.lookup_value, "HCTRA DEE0000CF212A4423000709F"
-        )
+    def test_opaque_epcs_never_resolve_to_a_registered_tag(self):
+        for value in (
+            "3000DEE0000CF2D9DF413000407F",
+            "3000DEE0000CF212A4423000709F",
+        ):
+            with self.subTest(value=value):
+                classified = classify_tag_output(value)
+                self.assertIsNotNone(classified)
+                self.assertEqual(classified.lookup_value, f"EPC {value[4:]}")
+                self.assertNotIn("HC6C", classified.lookup_value)
 
     def test_live_legacy_reader_suffixes_are_removed(self):
         observed = {
